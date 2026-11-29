@@ -11,6 +11,8 @@ npm run dev
 
 Create a production bundle with `npm run build`; preview it with `npm run preview`. `npm run lint` runs ESLint.
 
+Run `npm run format` to format the project or `npm run format:check` to check formatting without editing files. To format a single file, run `npx prettier --write src/App.jsx`.
+
 The project uses the React and Vite dependencies already present in the starter workspace. Additional dependency installation was unavailable in the build environment, so navigation and icons are implemented with browser history, React and CSS rather than third-party router/icon packages. Styling is authored in `src/App.css` and `src/index.css`.
 
 ## Content to verify before launch
