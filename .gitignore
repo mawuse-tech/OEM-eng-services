@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.next/
+out/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+next-env.d.ts

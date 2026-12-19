@@ -1,7 +1,16 @@
-import { useEffect, useState } from 'react'
+'use client'
+
+import {
+  useState,
+  type ReactNode,
+  type MouseEvent,
+  type FormEvent,
+  type ChangeEvent,
+} from 'react'
+import NextLink from 'next/link'
+import { usePathname } from 'next/navigation'
 import onstraction from './assets/onstraction.png'
 import aboutTruck from './assets/truck_landscape_1800x1200.jpg'
-import './App.css'
 
 const services = [
   {
@@ -100,36 +109,25 @@ const nav = [
   ['Our Process', '/process'],
   ['Contact Us', '/contact'],
 ]
-const paths = {
-  '/': 'Home',
-  '/about': 'About Us',
-  '/services': 'Services',
-  '/process': 'Our Process',
-  '/contact': 'Contact Us',
-  '/privacy': 'Privacy Policy',
+type LinkProps = {
+  to: string
+  children: ReactNode
+  className?: string
+  'aria-label'?: string
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }
-function go(path) {
-  window.history.pushState({}, '', path)
-  window.dispatchEvent(new PopStateEvent('popstate'))
-  window.scrollTo(0, 0)
+function Link({ to, ...props }: LinkProps) {
+  return <NextLink href={to} {...props} />
 }
-function Link({ to, children, className = '' }) {
-  return (
-    <a
-      href={to}
-      className={className}
-      onClick={(e) => {
-        if (!e.metaKey && !e.ctrlKey) {
-          e.preventDefault()
-          go(to)
-        }
-      }}
-    >
-      {children}
-    </a>
-  )
-}
-function ButtonLink({ to, children, light = false }) {
+function ButtonLink({
+  to,
+  children,
+  light = false,
+}: {
+  to: string
+  children: ReactNode
+  light?: boolean
+}) {
   return (
     <Link to={to} className={`button ${light ? 'button-light' : ''}`}>
       {children}
@@ -137,7 +135,8 @@ function ButtonLink({ to, children, light = false }) {
     </Link>
   )
 }
-function Header() {
+export function Header() {
+  const currentPath = usePathname()
   const [open, setOpen] = useState(false)
   return (
     <header className="header">
@@ -177,26 +176,27 @@ function Header() {
           className={open ? 'nav open' : 'nav'}
           aria-label="Main navigation"
           onClick={(e) => {
-            if (e.target.closest('a')) setOpen(false)
+            if ((e.target as HTMLElement).closest('a')) setOpen(false)
           }}
         >
           {nav.map(([label, path]) => (
             <Link
               key={path}
               to={path}
-              className={window.location.pathname === path ? 'active' : ''}
+              className={currentPath === path ? 'active' : ''}
               onClick={() => setOpen(false)}
             >
               {label}
             </Link>
           ))}
+          <Link to="/account/login">Client portal</Link>
           <ButtonLink to="/contact">Request an assessment</ButtonLink>
         </nav>
       </div>
     </header>
   )
 }
-function Footer() {
+export function Footer() {
   return (
     <footer className="footer">
       <div className="wrap footer-main">
@@ -252,7 +252,7 @@ function Footer() {
     </footer>
   )
 }
-function Eyebrow({ children }) {
+function Eyebrow({ children }: { children: ReactNode }) {
   return (
     <div className="eyebrow">
       <span />
@@ -260,7 +260,15 @@ function Eyebrow({ children }) {
     </div>
   )
 }
-function SectionHead({ tag, title, body }) {
+function SectionHead({
+  tag,
+  title,
+  body,
+}: {
+  tag: ReactNode
+  title: ReactNode
+  body?: ReactNode
+}) {
   return (
     <div className="section-head">
       <Eyebrow>{tag}</Eyebrow>
@@ -269,7 +277,7 @@ function SectionHead({ tag, title, body }) {
     </div>
   )
 }
-function ServiceGrid({ limit }) {
+function ServiceGrid({ limit }: { limit?: number }) {
   const rows = limit ? services.slice(0, limit) : services
   return (
     <div className="service-grid">
@@ -310,6 +318,10 @@ function Cta({
   title = 'Let’s discuss your inspection requirements',
   text = 'Talk with OEM about vehicle assessments, claims support or an insurance partnership.',
   button = 'Start a conversation',
+}: {
+  title?: string
+  text?: string
+  button?: string
 }) {
   return (
     <section className="cta-band">
@@ -324,7 +336,17 @@ function Cta({
     </section>
   )
 }
-function Hero({ label, title, copy, image = true }) {
+function Hero({
+  label,
+  title,
+  copy,
+  image = true,
+}: {
+  label: ReactNode
+  title: ReactNode
+  copy: ReactNode
+  image?: boolean
+}) {
   return (
     <section className={`hero ${image ? 'hero-image' : ''}`}>
       <div className="hero-shade" />
@@ -350,7 +372,7 @@ function Hero({ label, title, copy, image = true }) {
     </section>
   )
 }
-function Home() {
+export function Home() {
   return (
     <>
       <Hero
@@ -476,7 +498,7 @@ function Home() {
       <section className="partner-section">
         <div className="partner-image">
           <img
-            src={onstraction}
+            src={onstraction.src}
             alt="Two engineers reviewing documents beside heavy equipment at a worksite"
             loading="lazy"
           />
@@ -613,7 +635,15 @@ function FAQ() {
     </section>
   )
 }
-function PageHero({ eyebrow, title, copy }) {
+function PageHero({
+  eyebrow,
+  title,
+  copy,
+}: {
+  eyebrow: ReactNode
+  title: ReactNode
+  copy: ReactNode
+}) {
   return (
     <section className="page-hero">
       <div className="wrap">
@@ -625,7 +655,7 @@ function PageHero({ eyebrow, title, copy }) {
     </section>
   )
 }
-function About() {
+export function About() {
   return (
     <>
       <PageHero
@@ -637,7 +667,7 @@ function About() {
         <div className="wrap about-intro">
           <div className="about-stamp">
             <img
-              src={aboutTruck}
+              src={aboutTruck.src}
               alt="A technician inspecting an orange truck"
               loading="lazy"
             />
@@ -739,7 +769,7 @@ function About() {
     </>
   )
 }
-function Services() {
+export function Services() {
   return (
     <>
       <PageHero
@@ -809,7 +839,7 @@ function Services() {
     </>
   )
 }
-function Process() {
+export function Process() {
   return (
     <>
       <PageHero
@@ -890,8 +920,7 @@ function Process() {
     </>
   )
 }
-const WEB3FORMS_ACCESS_KEY = '76e6203b-e794-4632-8dc4-ab266316e20c'
-function Contact() {
+export function Contact() {
   const [form, setForm] = useState({
     type: 'Vehicle Inspection',
     name: '',
@@ -911,21 +940,22 @@ function Contact() {
     'Insurance Partnership',
     'Fleet / Corporate Enquiry',
   ].includes(form.type)
-  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value })
-  async function submit(e) {
+  const change = (
+    e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+  ) => setForm({ ...form, [e.target.name]: e.target.value })
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const formElement = e.currentTarget
     setBusy(true)
     setStatus('')
     try {
       const formData = new FormData(formElement)
-      formData.append('access_key', WEB3FORMS_ACCESS_KEY)
       formData.append(
         'subject',
         `New ${form.type} enquiry — OEM Engineering Services`,
       )
       formData.append('from_name', 'OEM Engineering Services website')
-      const response = await fetch('https://api.web3forms.com/submit', {
+      const response = await fetch('/api/contact', {
         method: 'POST',
         body: formData,
       })
@@ -950,7 +980,7 @@ function Contact() {
       formElement.reset()
     } catch (error) {
       setStatus(
-        error.message ||
+        (error instanceof Error && error.message) ||
           'We could not send your enquiry. Please check your connection and try again.',
       )
     } finally {
@@ -1118,7 +1148,7 @@ function Contact() {
               Message or additional details *
               <textarea
                 required
-                rows="5"
+                rows={5}
                 name="message"
                 value={form.message}
                 onChange={change}
@@ -1136,7 +1166,7 @@ function Contact() {
               type="checkbox"
               name="botcheck"
               style={{ display: 'none' }}
-              tabIndex="-1"
+              tabIndex={-1}
               autoComplete="off"
             />
             <button
@@ -1153,9 +1183,8 @@ function Contact() {
               </p>
             )}
             <p className="form-footnote">
-              Your enquiry is sent through Web3Forms to the verified recipient
-              email associated with this access key. Do not include confidential
-              claim records or sensitive personal information.
+              Your enquiry is sent to OEM for follow-up. Do not include
+              confidential claim records or sensitive personal information.
             </p>
           </form>
         </div>
@@ -1163,7 +1192,7 @@ function Contact() {
     </>
   )
 }
-function Privacy() {
+export function Privacy() {
   return (
     <>
       <PageHero
@@ -1210,9 +1239,9 @@ function Privacy() {
     </>
   )
 }
-function NotFound() {
+export function NotFound() {
   return (
-    <main className="not-found">
+    <section className="not-found">
       <Eyebrow>404 · PAGE NOT FOUND</Eyebrow>
       <h1>This road doesn’t lead anywhere.</h1>
       <p>
@@ -1220,55 +1249,6 @@ function NotFound() {
         assistance.
       </p>
       <ButtonLink to="/">Back to home</ButtonLink>
-    </main>
+    </section>
   )
 }
-function App() {
-  const [path, setPath] = useState(window.location.pathname)
-  useEffect(() => {
-    const listener = () => setPath(window.location.pathname)
-    window.addEventListener('popstate', listener)
-    return () => window.removeEventListener('popstate', listener)
-  }, [])
-  useEffect(() => {
-    const title = paths[path] || 'Page not found'
-    document.title = `${title} | OEM Engineering Services`
-    const meta = document.querySelector('meta[name="description"]')
-    if (meta)
-      meta.content =
-        title === 'Home'
-          ? 'Vehicle accident inspection, damage assessment and technical reporting services to support insurance motor claims.'
-          : `${title} — OEM Engineering Services provides vehicle inspection and technical reporting support.`
-  }, [path])
-  let page
-  switch (path) {
-    case '/':
-      page = <Home />
-      break
-    case '/about':
-      page = <About />
-      break
-    case '/services':
-      page = <Services />
-      break
-    case '/process':
-      page = <Process />
-      break
-    case '/contact':
-      page = <Contact />
-      break
-    case '/privacy':
-      page = <Privacy />
-      break
-    default:
-      page = <NotFound />
-  }
-  return (
-    <>
-      <Header />
-      <main key={path}>{page}</main>
-      <Footer />
-    </>
-  )
-}
-export default App
