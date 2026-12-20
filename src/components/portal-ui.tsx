@@ -20,9 +20,12 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import Link from 'next/link'
 import { api } from '@/lib/api'
+import { formatTitleCase } from '@/lib/formatters'
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
@@ -65,13 +68,58 @@ export function Button({
 }
 export function Field({
   label,
+  titleCase = false,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  titleCase?: boolean
+}) {
+  const generatedId = useId()
+  const id = props.id ?? generatedId
+  const [visible, setVisible] = useState(false)
+  const isPassword = props.type === 'password'
+  const input = (
+    <input
+      {...props}
+      id={id}
+      type={isPassword && visible ? 'text' : props.type}
+      defaultValue={
+        titleCase && typeof props.defaultValue === 'string'
+          ? formatTitleCase(props.defaultValue)
+          : props.defaultValue
+      }
+      onBlur={(e) => {
+        if (titleCase)
+          e.currentTarget.value = formatTitleCase(e.currentTarget.value)
+        props.onBlur?.(e)
+      }}
+    />
+  )
   return (
-    <label className="p-field">
-      <span>{label}</span>
-      <input {...props} />
-    </label>
+    <div className="p-field">
+      <label htmlFor={id}>{label}</label>
+      {isPassword ? (
+        <div className="p-password-field">
+          {input}
+          <button
+            type="button"
+            className="p-password-toggle"
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            aria-controls={id}
+            disabled={props.disabled}
+            onClick={() => setVisible((current) => !current)}
+          >
+            {visible ? (
+              <EyeOff size={18} aria-hidden="true" />
+            ) : (
+              <Eye size={18} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
+    </div>
   )
 }
 export function TextArea({
@@ -150,7 +198,7 @@ export function Badge({ status }: { status: string }) {
   return (
     <span className={'p-badge p-badge-' + color}>
       <i />
-      {status}
+      {formatTitleCase(status)}
     </span>
   )
 }
@@ -283,12 +331,14 @@ export function Dialog({
 export function Confirm({
   title,
   text,
+  confirmLabel = 'Confirm',
   onClose,
   onConfirm,
   busy,
 }: {
   title: string
   text: string
+  confirmLabel?: string
   onClose: () => void
   onConfirm: () => void
   busy: boolean
@@ -301,7 +351,7 @@ export function Confirm({
           Cancel
         </Button>
         <Button busy={busy} onClick={onConfirm}>
-          Confirm
+          {confirmLabel}
         </Button>
       </div>
     </Dialog>
@@ -372,11 +422,13 @@ export function Pagination({
 export function FileUpload({
   claimId,
   kind,
+  disabled = false,
   onDone,
   onError,
 }: {
   claimId: string
   kind: 'request' | 'findings'
+  disabled?: boolean
   onDone: () => void
   onError: (message: string) => void
 }) {
@@ -408,7 +460,7 @@ export function FileUpload({
         type="file"
         multiple
         accept=".pdf,.jpg,.jpeg,.png,.webp"
-        disabled={busy}
+        disabled={busy || disabled}
         onChange={(e) => {
           void upload(e.target.files)
           e.target.value = ''

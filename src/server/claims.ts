@@ -2,6 +2,7 @@ import mongoose, { type ClientSession } from 'mongoose'
 import { z } from 'zod'
 import {
   ACTIONS,
+  canModifyAttachment,
   canTransition,
   DEFAULT_SETTINGS,
   FINDING_FIELDS,
@@ -311,7 +312,15 @@ export async function claimDetails(actor: Actor, claimId: string) {
     client,
     profile,
     surveyor,
-    attachments,
+    attachments: attachments.map((attachment) => ({
+      ...attachment,
+      canEdit: canModifyAttachment(
+        actor.role,
+        claim.status,
+        attachment.kind,
+        String(attachment.uploadedBy) === String(actor._id),
+      ),
+    })),
     activity,
     findings,
     report,

@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ClipboardList,
@@ -12,9 +12,11 @@ import {
   UserRound,
 } from 'lucide-react'
 import { api, dateOnly, displayDate } from '@/lib/api'
+import { formatTitleCase } from '@/lib/formatters'
 import {
   ACTIONS,
   canTransition,
+  canUploadAttachment,
   calculateInvoice,
   DEFAULT_SETTINGS,
   FINDING_FIELDS,
@@ -95,7 +97,7 @@ function RequestFields({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit(data)
+        onSubmit({ ...data, location: formatTitleCase(data.location) })
       }}
     >
       <Select
@@ -111,7 +113,9 @@ function RequestFields({
             ...(data.category ? [data.category] : []),
           ]),
         ].map((c) => (
-          <option key={c}>{c}</option>
+          <option key={c} value={c}>
+            {formatTitleCase(c)}
+          </option>
         ))}
       </Select>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -133,6 +137,7 @@ function RequestFields({
           required
           value={data.location}
           onChange={(e) => change('location', e.target.value)}
+          onBlur={(e) => change('location', formatTitleCase(e.target.value))}
         />
         <Field
           label="Insurer / external claim reference"
@@ -200,29 +205,53 @@ export function NewRequest({
           busy={busy}
           label="Submit survey request"
         >
-          <label className="p-field">
-            <span>Supporting documents (optional)</span>
-            <input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp"
-              multiple
-              onChange={(e) => {
-                const selected = Array.from(e.target.files || [])
-                if (
-                  selected.length > 5 ||
-                  selected.some((f) => f.size > 8 * 1024 * 1024)
-                ) {
-                  feedback('Choose up to five files of 8 MB each.', true)
-                  e.target.value = ''
-                  setFiles([])
-                } else setFiles(selected)
-              }}
-            />
+          <div className="space-y-2">
+            <p className="p-label">Supporting documents (optional)</p>
+            <label className="p-upload">
+              <Plus size={20} />
+              <span>Choose supporting files</span>
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                multiple
+                disabled={busy || files.length >= 5}
+                onChange={(e) => {
+                  const selected = Array.from(e.currentTarget.files || [])
+                  e.currentTarget.value = ''
+                  if (
+                    files.length + selected.length > 5 ||
+                    selected.some((f) => f.size > 8 * 1024 * 1024)
+                  ) {
+                    feedback('Choose up to five files of 8 MB each.', true)
+                  } else setFiles((current) => [...current, ...selected])
+                }}
+              />
+            </label>
             <small className="text-slate-500 font-normal">
               Up to five PDF, JPEG, PNG or WebP files. Add more from claim
               details.
             </small>
-          </label>
+            {files.map((file, index) => (
+              <div key={index} className="p-file p-attachment">
+                <FileText size={20} />
+                <div className="flex-1 min-w-0">
+                  <b className="break-all">{file.name}</b>
+                  <small>{(file.size / 1024).toFixed(1)} KB</small>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={busy}
+                  aria-label={'Remove ' + file.name}
+                  onClick={() =>
+                    setFiles((current) => current.filter((_, i) => i !== index))
+                  }
+                >
+                  <X size={16} /> Remove
+                </Button>
+              </div>
+            ))}
+          </div>
         </RequestFields>
       )}
     </Panel>
@@ -538,10 +567,11 @@ function ActivityTimeline({ activity }: { activity: Detail['activity'] }) {
           <div key={a._id}>
             <i />
             <div>
-              <b>{a.action}</b>
+              <b>{formatTitleCase(a.action)}</b>
               {a.detail && <p>{a.detail}</p>}
               <small>
-                {a.actor?.name || 'System'} · {displayDate(a.createdAt)}
+                {formatTitleCase(a.actor?.name) || 'System'} ·{' '}
+                {displayDate(a.createdAt)}
               </small>
             </div>
           </div>
@@ -563,6 +593,67 @@ const labels: Partial<Record<Action, string>> = {
   deliver: 'Send report & invoice',
   complete: 'Complete claim',
   cancel: 'Cancel claim',
+}
+function ClaimAttachment({
+  file,
+  busy,
+  onRemove,
+  onReplace,
+}: {
+  file: Detail['attachments'][number]
+  busy: boolean
+  onRemove: () => void
+  onReplace: (replacement: File) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className="p-file p-attachment">
+      <a href={'/api/attachments/' + file._id} className="p-attachment-link">
+        <FileText size={20} />
+        <div className="flex-1 min-w-0">
+          <b className="break-all">{file.filename}</b>
+          <small>
+            {formatTitleCase(file.kind)} · {(file.size / 1024).toFixed(1)} KB
+          </small>
+        </div>
+        <Download size={18} />
+      </a>
+      {file.canEdit && (
+        <div className="p-attachment-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            aria-label={'Replace ' + file.filename}
+            onClick={() => input.current?.click()}
+          >
+            Replace
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,.webp"
+            hidden
+            disabled={busy}
+            onChange={(e) => {
+              const replacement = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (replacement) onReplace(replacement)
+            }}
+          />
+          <Button
+            type="button"
+            variant="danger"
+            disabled={busy}
+            aria-label={'Remove ' + file.filename}
+            onClick={onRemove}
+          >
+            <X size={16} /> Remove
+          </Button>
+        </div>
+      )}
+    </div>
+  )
 }
 export default function ClaimWorkspace({
   claimId,
@@ -588,7 +679,33 @@ export default function ClaimWorkspace({
     [dialog, setDialog] = useState(''),
     [surveyor, setSurveyor] = useState(''),
     [note, setNote] = useState(''),
-    [revision, setRevision] = useState<ReportData | null>(null)
+    [revision, setRevision] = useState<ReportData | null>(null),
+    [removeTarget, setRemoveTarget] = useState<
+      Detail['attachments'][number] | null
+    >(null)
+  async function changeAttachment(attachmentId: string, replacement?: File) {
+    if (replacement && replacement.size > 8 * 1024 * 1024) {
+      feedback('Choose a file of up to 8 MB.', true)
+      return
+    }
+    setBusy(true)
+    try {
+      const form = replacement ? new FormData() : undefined
+      if (form && replacement) form.append('file', replacement)
+      const result = await api<{ message: string }>(
+        'attachments/' + attachmentId,
+        replacement ? 'PATCH' : 'DELETE',
+        form,
+      )
+      setRemoveTarget(null)
+      feedback(result.message)
+      reload()
+    } catch (error) {
+      feedback((error as Error).message, true)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function mutate(action: string, body: unknown = {}) {
     setBusy(true)
     try {
@@ -627,12 +744,8 @@ export default function ClaimWorkspace({
     isClient = role === 'client'
   const canEditRequest =
     staffRole && !(STATUS.slice(7) as readonly string[]).includes(claim.status)
-  const canUploadRequest =
-    (staffRole || isClient) &&
-    (STATUS.slice(0, 4) as readonly string[]).includes(claim.status)
-  const canFindings =
-    (role === 'surveyor' || admin) &&
-    ([STATUS[3], STATUS[6]] as readonly string[]).includes(claim.status)
+  const canUploadRequest = canUploadAttachment(role, claim.status, 'request')
+  const canFindings = canUploadAttachment(role, claim.status, 'findings')
   const actions = (Object.keys(ACTIONS) as Action[]).filter(
     (action) =>
       action !== 'submit' &&
@@ -660,7 +773,7 @@ export default function ClaimWorkspace({
               {claim.reference || 'Awaiting claim registration'}
             </p>
             <h1 className="p-page-title">
-              {request.registration} · {request.category}
+              {request.registration} · {formatTitleCase(request.category)}
             </h1>
             <p className="text-sm text-slate-500 mt-2">
               Submitted {displayDate(claim.createdAt)}
@@ -684,7 +797,7 @@ export default function ClaimWorkspace({
                 }
               >
                 <span />
-                <small>{s}</small>
+                <small>{formatTitleCase(s)}</small>
               </div>
             ))}
         </div>
@@ -733,7 +846,7 @@ export default function ClaimWorkspace({
               <span>
                 <ClipboardList size={15} /> Service
               </span>
-              <b>{request.category}</b>
+              <b>{formatTitleCase(request.category)}</b>
             </div>
             <div>
               <span>
@@ -745,7 +858,7 @@ export default function ClaimWorkspace({
               <span>
                 <MapPin size={15} /> Location
               </span>
-              <b>{request.location}</b>
+              <b>{formatTitleCase(request.location)}</b>
             </div>
             <div>
               <span>External reference</span>
@@ -764,12 +877,12 @@ export default function ClaimWorkspace({
                 <UserRound size={20} />
               </div>
               <div>
-                <b>{client.name}</b>
+                <b>{formatTitleCase(client.name)}</b>
                 <p className="text-sm text-slate-500">
-                  {profile?.company ||
+                  {formatTitleCase(profile?.company) ||
                     (profile?.type === 'insurance'
-                      ? 'Insurance company'
-                      : 'Individual client')}
+                      ? 'Insurance Company'
+                      : 'Individual Client')}
                 </p>
               </div>
             </div>
@@ -778,7 +891,9 @@ export default function ClaimWorkspace({
             {profile?.address && <p className="text-sm">{profile.address}</p>}
             <div className="border-t border-slate-200 pt-3">
               <p className="text-sm text-slate-500 mb-1">Assigned surveyor</p>
-              <b>{data.surveyor?.name || 'Awaiting assignment'}</b>
+              <b>
+                {formatTitleCase(data.surveyor?.name) || 'Awaiting assignment'}
+              </b>
             </div>
           </div>
         </Panel>
@@ -787,20 +902,15 @@ export default function ClaimWorkspace({
         <div className="space-y-2">
           {attachments.length ? (
             attachments.map((file) => (
-              <a
+              <ClaimAttachment
                 key={file._id}
-                href={'/api/attachments/' + file._id}
-                className="p-file"
-              >
-                <FileText size={20} />
-                <div className="flex-1 min-w-0">
-                  <b className="break-all">{file.filename}</b>
-                  <small>
-                    {file.kind} · {(file.size / 1024).toFixed(1)} KB
-                  </small>
-                </div>
-                <Download size={18} />
-              </a>
+                file={file}
+                busy={busy}
+                onRemove={() => setRemoveTarget(file)}
+                onReplace={(replacement) =>
+                  changeAttachment(file._id, replacement)
+                }
+              />
             ))
           ) : (
             <Empty
@@ -814,12 +924,22 @@ export default function ClaimWorkspace({
             <FileUpload
               claimId={claimId}
               kind={canFindings ? 'findings' : 'request'}
+              disabled={busy}
               onDone={reload}
               onError={(m) => feedback(m, true)}
             />
           </div>
         )}
       </Panel>
+      {removeTarget && (
+        <Confirm
+          title="Remove attachment?"
+          text={'Remove ' + removeTarget.filename + ' from this claim?'}
+          onClose={() => setRemoveTarget(null)}
+          onConfirm={() => changeAttachment(removeTarget._id)}
+          busy={busy}
+        />
+      )}
       {!isClient && (findings || canFindings) && (
         <Panel title="Survey findings">
           {canFindings ? (
@@ -856,7 +976,7 @@ export default function ClaimWorkspace({
             <DocumentPreview
               claimId={claimId}
               kind="report"
-              title={report.title}
+              title={formatTitleCase(report.title)}
             />
           </div>
           {admin && data.revisions.length > 0 && (
@@ -867,10 +987,10 @@ export default function ClaimWorkspace({
                   <tr key={r._id}>
                     <td>{r.version}</td>
                     <td>
-                      {r.action}
+                      {formatTitleCase(r.action)}
                       {r.note && <small className="block">{r.note}</small>}
                     </td>
-                    <td>{r.actor?.name}</td>
+                    <td>{formatTitleCase(r.actor?.name)}</td>
                     <td>{displayDate(r.createdAt)}</td>
                     <td>
                       <Button
@@ -966,8 +1086,8 @@ export default function ClaimWorkspace({
           <Table head={['Surveyor', 'Assigned by', 'Assigned', 'Ended']}>
             {data.assignments.map((a) => (
               <tr key={a._id}>
-                <td>{a.surveyor?.name}</td>
-                <td>{a.assignedBy?.name}</td>
+                <td>{formatTitleCase(a.surveyor?.name)}</td>
+                <td>{formatTitleCase(a.assignedBy?.name)}</td>
                 <td>{displayDate(a.createdAt)}</td>
                 <td>{displayDate(a.endedAt)}</td>
               </tr>
@@ -988,7 +1108,7 @@ export default function ClaimWorkspace({
             <option value="">Select surveyor</option>
             {staff.data?.users.map((u) => (
               <option value={u._id} key={u._id}>
-                {u.name}
+                {formatTitleCase(u.name)}
               </option>
             ))}
           </Select>
@@ -1073,10 +1193,10 @@ export default function ClaimWorkspace({
           onClose={() => setRevision(null)}
           drawer
         >
-          <h3 className="font-bold mb-4">{revision.title}</h3>
+          <h3 className="font-bold mb-4">{formatTitleCase(revision.title)}</h3>
           {['introduction', ...FINDING_FIELDS, 'footer'].map((key) => (
             <div key={key} className="mb-4">
-              <b className="capitalize">{key}</b>
+              <b>{formatTitleCase(key)}</b>
               <p className="p-body-text">
                 {revision[key as keyof ReportData] || '—'}
               </p>
@@ -1115,7 +1235,9 @@ function PaymentForm({
         onChange={(e) => setStatus(e.target.value)}
       >
         {['Unpaid', 'Partially paid', 'Paid'].map((status) => (
-          <option key={status}>{status}</option>
+          <option key={status} value={status}>
+            {formatTitleCase(status)}
+          </option>
         ))}
       </Select>
       {paymentStatus === 'Partially paid' && (

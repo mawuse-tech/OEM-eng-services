@@ -3,15 +3,18 @@ import { Attachment } from './models'
 import { getClaim, log } from './claims'
 import { type Actor } from './auth'
 import { invariant, id, multipart } from './http'
-import { STATUS } from '@/lib/domain'
+import { canModifyAttachment, canUploadAttachment } from '@/lib/domain'
 import { prepareFile, MAX_FILE_SIZE } from './file-data'
-export async function upload(actor: Actor, claimId: string, request: Request) {
+async function attachmentForm(request: Request) {
   invariant(
     Number(request.headers.get('content-length') || 0) <= MAX_FILE_SIZE + 65536,
     413,
     'Maximum file size is 8 MB.',
   )
-  const form = await multipart(request, MAX_FILE_SIZE + 65536)
+  return multipart(request, MAX_FILE_SIZE + 65536)
+}
+export async function upload(actor: Actor, claimId: string, request: Request) {
+  const form = await attachmentForm(request)
   const file = await prepareFile(form.get('file'))
   return mongoose.connection.transaction(async (session) => {
     const claim = await getClaim(actor, claimId, session)
@@ -22,11 +25,7 @@ export async function upload(actor: Actor, claimId: string, request: Request) {
       'Invalid attachment type.',
     )
     invariant(
-      kind === 'request'
-        ? ['client', 'admin', 'secretary'].includes(actor.role) &&
-            [STATUS[0], STATUS[1], STATUS[2], STATUS[3]].includes(claim.status)
-        : ['surveyor', 'admin'].includes(actor.role) &&
-            [STATUS[3], STATUS[6]].includes(claim.status),
+      canUploadAttachment(actor.role, claim.status, kind),
       403,
       'Uploads are unavailable at this stage.',
     )
@@ -64,6 +63,56 @@ export async function upload(actor: Actor, claimId: string, request: Request) {
       mime: file.mime,
       size: file.size,
     }
+  })
+}
+export async function changeAttachment(
+  actor: Actor,
+  attachmentId: string,
+  replacement?: Request,
+) {
+  const file = replacement
+    ? await prepareFile((await attachmentForm(replacement)).get('file'))
+    : undefined
+  return mongoose.connection.transaction(async (session) => {
+    const attachment = await Attachment.findById(id(attachmentId)).session(
+      session,
+    )
+    invariant(attachment, 404, 'Attachment not found.')
+    const claim = await getClaim(actor, String(attachment.claim), session)
+    invariant(
+      actor.role !== 'client' || attachment.kind === 'request',
+      404,
+      'Attachment not found.',
+    )
+    invariant(
+      canModifyAttachment(
+        actor.role,
+        claim.status,
+        attachment.kind,
+        String(attachment.uploadedBy) === String(actor._id),
+      ),
+      403,
+      'This attachment cannot be changed.',
+    )
+    claim.updatedAt = new Date()
+    claim.markModified('updatedAt')
+    await claim.save({ session })
+    const filename = attachment.filename
+    if (file) {
+      attachment.set({ ...file, uploadedBy: actor._id })
+      await attachment.save({ session })
+    } else {
+      await Attachment.deleteOne({ _id: attachment._id }, { session })
+    }
+    await log(
+      actor,
+      file ? 'Attachment replaced' : 'Attachment removed',
+      claim,
+      session,
+      file ? filename + ' → ' + file.filename : filename,
+      attachment.kind === 'findings' ? 'staff' : 'all',
+    )
+    return { message: file ? 'Attachment replaced.' : 'Attachment removed.' }
   })
 }
 export async function download(actor: Actor, attachmentId: string) {

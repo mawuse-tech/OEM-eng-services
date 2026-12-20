@@ -318,6 +318,7 @@ test(
         await request('claims/' + claimId, 'GET', undefined, client)
       ).result
       assert.equal(initialDetail.attachments.length, 1)
+      assert.equal(initialDetail.attachments[0].canEdit, true)
       const invalidFile = new FormData()
       invalidFile.set('kind', 'request')
       invalidFile.set(
@@ -363,6 +364,48 @@ test(
       )
       const uploaded = (await action('attachments', client, file, 201)).result
       await request('attachments/' + uploaded._id, 'GET', undefined, other, 404)
+      const uploadedPath = 'attachments/' + uploaded._id
+      await request(uploadedPath, 'DELETE', undefined, secondClient, 404)
+      await request(uploadedPath, 'PATCH', invalidFile, client, 400)
+      assert.equal(
+        (
+          await request(uploadedPath, 'GET', undefined, client)
+        ).result.toString(),
+        '%PDF-1.4\nTest evidence',
+      )
+      const replacement = new FormData()
+      const image = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/R7wAAAAASUVORK5CYII=',
+        'base64',
+      )
+      replacement.append(
+        'file',
+        new File([image], 'replacement.png', { type: 'image/png' }),
+      )
+      await request(uploadedPath, 'PATCH', replacement, secondClient, 404)
+      await request(uploadedPath, 'PATCH', replacement, client)
+      assert.deepEqual(
+        (await request(uploadedPath, 'GET', undefined, client)).result,
+        image,
+      )
+      const replacedDetail = (
+        await request('claims/' + claimId, 'GET', undefined, client)
+      ).result
+      assert.equal(replacedDetail.attachments.length, 2)
+      assert.equal(
+        replacedDetail.attachments.find(
+          (a: { _id: string }) => a._id === uploaded._id,
+        ).filename,
+        'replacement.png',
+      )
+      const originalPath = 'attachments/' + initialDetail.attachments[0]._id
+      await request(originalPath, 'DELETE', undefined, client)
+      await request(originalPath, 'GET', undefined, client, 404)
+      assert.equal(
+        (await request('claims/' + claimId, 'GET', undefined, client)).result
+          .attachments.length,
+        1,
+      )
       const registered = (await action('register', secretary)).result.claim
       assert.match(registered.reference, /^OEM-\d{4}-\d{6}$/)
       await action('assign', secretary, { surveyor: surveyorId })
@@ -385,6 +428,8 @@ test(
         1,
       )
       await action('submit', surveyor, findings)
+      await request(uploadedPath, 'DELETE', undefined, client, 403)
+      await request(uploadedPath, 'PATCH', replacement, admin, 403)
       await action('approve', admin, {}, 409)
       await action('review', admin)
       await action('revise', admin, { note: 'Clarify assessment' })

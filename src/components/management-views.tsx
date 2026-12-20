@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { Plus, Search, UserPlus, ArrowUpRight } from 'lucide-react'
 import { api, displayDate } from '@/lib/api'
+import { formatTitleCase } from '@/lib/formatters'
 import { DEFAULT_SETTINGS } from '@/lib/domain'
 import type { PortalUser } from '@/lib/portal-types'
 import type { Feedback } from './claim-workspace'
@@ -45,6 +46,10 @@ export function UsersView({
     setBusy(true)
     const form = new FormData(e.currentTarget)
     const body: Record<string, unknown> = Object.fromEntries(form)
+    for (const key of ['name', 'company']) {
+      const value = body[key]
+      if (typeof value === 'string') body[key] = formatTitleCase(value)
+    }
     if (edit && actor.role === 'admin') {
       body.active = form.get('active') === 'true'
       if (edit.role === 'surveyor')
@@ -112,7 +117,7 @@ export function UsersView({
             : ['surveyor', 'client']
           ).map((r) => (
             <option key={r} value={r}>
-              {r}
+              {formatTitleCase(r)}
             </option>
           ))}
         </Select>
@@ -126,13 +131,15 @@ export function UsersView({
           {users.map((u) => (
             <tr key={u._id}>
               <td>
-                <b>{u.name}</b>
+                <b>{formatTitleCase(u.name)}</b>
                 <small className="block">{u.email}</small>
                 {u.profile?.company && (
-                  <small className="block">{u.profile.company}</small>
+                  <small className="block">
+                    {formatTitleCase(u.profile.company)}
+                  </small>
                 )}
               </td>
-              <td className="capitalize">{u.role}</td>
+              <td>{formatTitleCase(u.role)}</td>
               <td>
                 <Badge
                   status={
@@ -171,7 +178,11 @@ export function UsersView({
       )}
       {(invite || edit) && (
         <Dialog
-          title={invite ? 'Invite a staff member' : 'Manage ' + edit?.name}
+          title={
+            invite
+              ? 'Invite a staff member'
+              : 'Manage ' + formatTitleCase(edit?.name)
+          }
           onClose={() => {
             setInvite(false)
             setEdit(null)
@@ -183,6 +194,7 @@ export function UsersView({
               name="name"
               required
               defaultValue={edit?.name}
+              titleCase
             />
             {invite && (
               <>
@@ -200,6 +212,7 @@ export function UsersView({
                   label="Company"
                   name="company"
                   defaultValue={edit.profile?.company}
+                  titleCase
                 />
                 <Field
                   label="Address"

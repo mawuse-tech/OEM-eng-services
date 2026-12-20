@@ -144,6 +144,34 @@
   outline-offset: 0;
   border-color: #e3a46f;
 }
+.p-password-field {
+  position: relative;
+}
+.p-password-field input {
+  padding-right: 46px;
+}
+.p-password-field input::-ms-reveal {
+  display: none;
+}
+.p-password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+}
+.p-password-toggle:hover {
+  color: #102941;
+}
+.p-password-toggle:focus-visible {
+  outline-offset: -3px;
+}
 .p-text-link {
   color: #b45d21;
   font-weight: 650;
@@ -448,6 +476,25 @@
 }
 .p-file:hover {
   background: #eef4f8;
+}
+.p-attachment {
+  flex-wrap: wrap;
+}
+.p-attachment-link {
+  display: flex;
+  align-items: center;
+  flex: 1 1 200px;
+  min-width: 0;
+  gap: 12px;
+}
+.p-attachment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.p-upload:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .p-file b,
 .p-document b {

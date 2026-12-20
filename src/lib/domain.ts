@@ -15,6 +15,29 @@ export const STATUS = [
   'Cancelled',
 ] as const
 export type ClaimStatus = (typeof STATUS)[number]
+export type AttachmentKind = 'request' | 'findings'
+export function canUploadAttachment(
+  role: Role,
+  status: ClaimStatus,
+  kind: AttachmentKind,
+) {
+  return kind === 'request'
+    ? ['client', 'admin', 'secretary'].includes(role) &&
+        STATUS.slice(0, 4).includes(status)
+    : ['surveyor', 'admin'].includes(role) &&
+        (status === STATUS[3] || status === STATUS[6])
+}
+export function canModifyAttachment(
+  role: Role,
+  status: ClaimStatus,
+  kind: AttachmentKind,
+  isUploader: boolean,
+) {
+  return (
+    canUploadAttachment(role, status, kind) &&
+    (isUploader || role === 'admin' || role === 'secretary')
+  )
+}
 export const ACTIONS = {
   register: { from: [STATUS[0]], to: STATUS[1], roles: ['secretary', 'admin'] },
   assign: {

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import { api } from '@/lib/api'
+import { formatTitleCase } from '@/lib/formatters'
 import { Brand, Button, ErrorState, Field, Select } from './portal-ui'
 
 const copy: Record<string, [string, string, string]> = {
@@ -57,6 +58,9 @@ export default function AccountForm({
     setError('')
     setSuccess('')
     const data = Object.fromEntries(new FormData(e.currentTarget))
+    for (const key of ['name', 'company']) {
+      if (typeof data[key] === 'string') data[key] = formatTitleCase(data[key])
+    }
     try {
       const result = await api<{ message?: string }>('auth/' + mode, 'POST', {
         ...data,
@@ -130,6 +134,7 @@ export default function AccountForm({
                     name="name"
                     required
                     autoComplete="name"
+                    titleCase
                   />
                   {type === 'insurance' && (
                     <Field
@@ -137,6 +142,7 @@ export default function AccountForm({
                       name="company"
                       required
                       autoComplete="organization"
+                      titleCase
                     />
                   )}
                   <Field
@@ -165,6 +171,7 @@ export default function AccountForm({
               {['login', 'register', 'reset'].includes(mode) && (
                 <Field
                   label="Password"
+                  key={mode}
                   name="password"
                   type="password"
                   required

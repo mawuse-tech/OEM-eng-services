@@ -9,6 +9,7 @@ import {
 } from 'react'
 import NextLink from 'next/link'
 import { usePathname } from 'next/navigation'
+import { formatTitleCase } from './lib/formatters'
 import onstraction from './assets/onstraction.png'
 import aboutTruck from './assets/truck_landscape_1800x1200.jpg'
 
@@ -943,6 +944,11 @@ export function Contact() {
   const change = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
   ) => setForm({ ...form, [e.target.name]: e.target.value })
+  const formatField = (key: 'name' | 'company' | 'location') =>
+    setForm((current) => ({
+      ...current,
+      [key]: formatTitleCase(current[key]),
+    }))
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const formElement = e.currentTarget
@@ -950,6 +956,10 @@ export function Contact() {
     setStatus('')
     try {
       const formData = new FormData(formElement)
+      for (const key of ['name', 'company', 'location']) {
+        const value = formData.get(key)
+        if (typeof value === 'string') formData.set(key, formatTitleCase(value))
+      }
       formData.append(
         'subject',
         `New ${form.type} enquiry — OEM Engineering Services`,
@@ -1071,6 +1081,7 @@ export function Contact() {
                   name="name"
                   value={form.name}
                   onChange={change}
+                  onBlur={() => formatField('name')}
                   autoComplete="name"
                 />
               </label>
@@ -1080,6 +1091,7 @@ export function Contact() {
                   name="company"
                   value={form.company}
                   onChange={change}
+                  onBlur={() => formatField('company')}
                   autoComplete="organization"
                 />
               </label>
@@ -1139,6 +1151,7 @@ export function Contact() {
                       name="location"
                       value={form.location}
                       onChange={change}
+                      onBlur={() => formatField('location')}
                     />
                   </label>
                 </div>

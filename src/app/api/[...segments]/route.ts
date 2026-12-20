@@ -29,7 +29,7 @@ import {
   updateSettings,
   updateUser,
 } from '@/server/management'
-import { download, upload } from '@/server/uploads'
+import { changeAttachment, download, upload } from '@/server/uploads'
 import { prepareFile, MAX_FILE_SIZE } from '@/server/file-data'
 import { flushNotifications, sendMail } from '@/server/mail'
 
@@ -218,8 +218,13 @@ async function handler(
         return NextResponse.json({ claim })
       }
     }
-    if (resource === 'attachments' && key && method === 'GET')
-      return await download(actor, key)
+    if (resource === 'attachments' && key && !action) {
+      if (method === 'GET') return await download(actor, key)
+      if (method === 'DELETE')
+        return NextResponse.json(await changeAttachment(actor, key))
+      if (method === 'PATCH')
+        return NextResponse.json(await changeAttachment(actor, key, request))
+    }
     if (resource === 'users') {
       if (!key && method === 'GET')
         return NextResponse.json(await listUsers(actor, query))
@@ -265,3 +270,4 @@ async function handler(
 export const GET = handler
 export const POST = handler
 export const PATCH = handler
+export const DELETE = handler

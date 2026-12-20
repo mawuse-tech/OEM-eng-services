@@ -35,6 +35,14 @@ select,
 textarea {
   font: inherit;
 }
+select:not([multiple]):is(:not([size]), [size='1']) {
+  appearance: none;
+  background-image: url('/partners/Arrow%20down%20sign%20to%20navigate.svg');
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+  padding-inline-end: 36px;
+}
 button,
 a {
   -webkit-tap-highlight-color: transparent;

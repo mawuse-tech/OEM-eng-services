@@ -22,6 +22,7 @@ import {
   CircleDollarSign,
 } from 'lucide-react'
 import { api, displayDate } from '@/lib/api'
+import { formatTitleCase } from '@/lib/formatters'
 import { STATUS, type Role } from '@/lib/domain'
 import type {
   Activity as ActivityItem,
@@ -33,6 +34,7 @@ import {
   Brand,
   Badge,
   Button,
+  Confirm,
   Empty,
   ErrorState,
   Panel,
@@ -88,7 +90,7 @@ function DashboardView({
       <div className="p-welcome">
         <div>
           <p className="text-sm font-semibold text-[#e8a36a]">Your workspace</p>
-          <h2>Welcome, {actor.name.split(' ')[0]}.</h2>
+          <h2>Welcome, {formatTitleCase(actor.name.split(' ')[0])}.</h2>
           <p>
             Here is your{' '}
             {actor.role === 'client' ? 'survey request' : 'claim management'}{' '}
@@ -119,7 +121,7 @@ function DashboardView({
         <Panel title="Claims by status">
           {Object.entries(data.counts).map(([status, count]) => (
             <div className="p-chart-row" key={status}>
-              <span>{status}</span>
+              <span>{formatTitleCase(status)}</span>
               <div>
                 <i style={{ width: (count / max) * 100 + '%' }} />
               </div>
@@ -134,10 +136,10 @@ function DashboardView({
                 <div key={item._id}>
                   <i />
                   <div>
-                    <b>{item.action}</b>
+                    <b>{formatTitleCase(item.action)}</b>
                     {item.detail && <p>{item.detail}</p>}
                     <small>
-                      {item.actor?.name || 'System'} ·{' '}
+                      {formatTitleCase(item.actor?.name) || 'System'} ·{' '}
                       {displayDate(item.createdAt)}
                     </small>
                   </div>
@@ -230,7 +232,9 @@ function ClaimList({
         >
           <option value="">All statuses</option>
           {STATUS.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} value={s}>
+              {formatTitleCase(s)}
+            </option>
           ))}
         </Select>
       </div>
@@ -257,9 +261,13 @@ function ClaimList({
                 </td>
                 <td>
                   <b>{c.request?.registration}</b>
-                  <small className="block">{c.request?.category}</small>
+                  <small className="block">
+                    {formatTitleCase(c.request?.category)}
+                  </small>
                 </td>
-                {role !== 'client' && <td>{c.client?.name || '—'}</td>}
+                {role !== 'client' && (
+                  <td>{formatTitleCase(c.client?.name) || '—'}</td>
+                )}
                 <td>
                   <Badge status={c.status} />
                 </td>
@@ -314,11 +322,11 @@ function NoticeList({
             <Bell size={16} />
           </span>
           <span className="flex-1 min-w-0">
-            <b>{n.title}</b>
+            <b>{formatTitleCase(n.title)}</b>
             <p>{n.message}</p>
             <small>
               {displayDate(n.createdAt)}
-              {admin ? ' · Email ' + n.emailStatus : ''}
+              {admin ? ' · Email ' + formatTitleCase(n.emailStatus) : ''}
             </small>
           </span>
           {!n.readAt && <i />}
@@ -338,6 +346,8 @@ export default function Portal({ actor }: { actor: PortalUser }) {
     [claimId, setClaimId] = useState(''),
     [menu, setMenu] = useState(false),
     [notificationsOpen, setNotificationsOpen] = useState(false),
+    [confirmSignOut, setConfirmSignOut] = useState(false),
+    [signingOut, setSigningOut] = useState(false),
     [toast, setToast] = useState<{ message: string; error?: boolean } | null>(
       null,
     )
@@ -374,11 +384,14 @@ export default function Portal({ actor }: { actor: PortalUser }) {
     }
   }
   async function logout() {
+    setConfirmSignOut(false)
+    setSigningOut(true)
     try {
       await api('auth/logout', 'POST', {})
       router.replace('/account/login')
       router.refresh()
     } catch (error) {
+      setSigningOut(false)
       feedback((error as Error).message, true)
     }
   }
@@ -420,7 +433,7 @@ export default function Portal({ actor }: { actor: PortalUser }) {
         </div>
         <div className="p-role">
           <span className="p-role-dot" />
-          {role} workspace
+          {formatTitleCase(role)} workspace
         </div>
         <nav className="p-side-nav">
           {tabs.map(({ key, label, icon: Icon }) => (
@@ -441,8 +454,8 @@ export default function Portal({ actor }: { actor: PortalUser }) {
           <a href="/">
             Visit public website <ArrowUpRight size={15} />
           </a>
-          <button onClick={logout}>
-            <LogOut size={18} /> Sign out
+          <button disabled={signingOut} onClick={() => setConfirmSignOut(true)}>
+            <LogOut size={18} /> {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
       </aside>
@@ -513,8 +526,8 @@ export default function Portal({ actor }: { actor: PortalUser }) {
                 {actor.name.charAt(0).toUpperCase()}
               </span>
               <span className="hidden sm:block">
-                <b>{actor.name}</b>
-                <small className="capitalize">{role}</small>
+                <b>{formatTitleCase(actor.name)}</b>
+                <small>{formatTitleCase(role)}</small>
               </span>
             </div>
           </div>
@@ -614,6 +627,16 @@ export default function Portal({ actor }: { actor: PortalUser }) {
           ) : null}
         </div>
       </div>
+      {confirmSignOut && (
+        <Confirm
+          title="Sign out?"
+          text="Are you sure you want to sign out?"
+          confirmLabel="Sign out"
+          onClose={() => setConfirmSignOut(false)}
+          onConfirm={logout}
+          busy={signingOut}
+        />
+      )}
       {toast && <Toast {...toast} onClose={clearToast} />}
     </main>
   )

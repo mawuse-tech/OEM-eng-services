@@ -1,4 +1,4 @@
-import type { ClaimStatus, Role } from './domain'
+import type { AttachmentKind, ClaimStatus, Role } from './domain'
 export interface PortalUser {
   _id: string
   name: string
@@ -75,7 +75,13 @@ export interface Detail {
   client: PortalUser
   profile?: { type: string; company: string; address: string }
   surveyor?: PortalUser
-  attachments: { _id: string; filename: string; size: number; kind: string }[]
+  attachments: {
+    _id: string
+    filename: string
+    size: number
+    kind: AttachmentKind
+    canEdit: boolean
+  }[]
   activity: Activity[]
   findings?: FindingData & { state: string }
   report?: ReportData
